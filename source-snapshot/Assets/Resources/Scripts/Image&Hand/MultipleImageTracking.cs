@@ -1,0 +1,76 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.XR.ARFoundation;
+using UnityEngine.XR.ARSubsystems;
+
+public class MultipleImageTracking : MonoBehaviour
+{
+    [SerializeField] private GameObject[] prefabsImage;
+
+    private ARTrackedImageManager _arTrackedImageManager;
+
+    private Dictionary<string, GameObject> _arObjects;
+
+    private void Awake()
+    {
+        _arTrackedImageManager = GetComponent<ARTrackedImageManager>();
+        _arObjects = new Dictionary<string, GameObject>();
+    }
+    // Start is called before the first frame update
+    private void Start()
+    {
+        _arTrackedImageManager.trackedImagesChanged += OnTrackedImageChanged;
+
+        foreach(GameObject prefab in prefabsImage)
+        {
+            GameObject newARObject = Instantiate(prefab, Vector3.zero, Quaternion.identity);
+            newARObject.name = prefab.name;
+            newARObject.gameObject.SetActive(false);
+            _arObjects.Add(newARObject.name, newARObject);
+        }
+    }
+
+    private void OnDestroy()
+    {
+        _arTrackedImageManager.trackedImagesChanged -= OnTrackedImageChanged;
+    }
+
+    private void OnTrackedImageChanged(ARTrackedImagesChangedEventArgs eventArgs)
+    {
+        foreach(ARTrackedImage trackedImage in eventArgs.added)
+        {
+            UpdateTrackedImage(trackedImage);
+        }
+        foreach (ARTrackedImage trackedImage in eventArgs.updated)
+        {
+            UpdateTrackedImage(trackedImage);
+        }
+        foreach (ARTrackedImage trackedImage in eventArgs.removed)
+        {
+            _arObjects[trackedImage.referenceImage.name].gameObject.SetActive(false);
+        }
+    }
+
+    private void UpdateTrackedImage(ARTrackedImage trackedImage)
+    {
+        if(trackedImage.trackingState is TrackingState.Limited or TrackingState.None)
+        {
+            _arObjects[trackedImage.referenceImage.name].gameObject.SetActive(false);
+            return;
+        }
+
+        if(prefabsImage != null)
+        {
+            _arObjects[trackedImage.referenceImage.name].gameObject.SetActive(true);
+            _arObjects[trackedImage.referenceImage.name].transform.position = trackedImage.transform.position;
+        }
+    }
+
+    // Update is called once per frame
+    void Update()
+    {
+        
+    }
+}
